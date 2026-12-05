@@ -5,6 +5,7 @@ import chromadb
 from chromadb.config import Settings
 
 from .config import (
+    BASE_DIR,
     CHROMA_PERSIST_DIR,
     CHROMA_COLLECTION_NAME,
     CHUNK_SIZE,
@@ -13,7 +14,7 @@ from .config import (
     RELEVANCE_THRESHOLD
 )
 from .schemas import DocumentChunk
-from .embeddings import GeminiEmbeddingFunction
+from .embeddings import BGEEmbeddingFunction
 from .document_loader import load_and_chunk_file
 
 
@@ -27,14 +28,14 @@ class VectorStoreManager:
         self,
         persist_directory: Optional[str] = None,
         collection_name: Optional[str] = None,
-        embedding_function: Optional[Any] = None
+        embedding_function: Optional[Any] = None,
+        auto_ingest_policies: bool = False,
     ):
         self.persist_directory = Path(persist_directory or CHROMA_PERSIST_DIR).resolve()
         self.persist_directory.mkdir(parents=True, exist_ok=True)
         self.collection_name = collection_name or CHROMA_COLLECTION_NAME
 
-        # Initialize Gemini embedding function if not provided
-        self.embedding_function = embedding_function or GeminiEmbeddingFunction()
+        self.embedding_function = embedding_function or BGEEmbeddingFunction()
 
         # Initialize ChromaDB persistent client
         self.client = chromadb.PersistentClient(
@@ -48,6 +49,11 @@ class VectorStoreManager:
             embedding_function=self.embedding_function,
             metadata={"hnsw:space": "cosine"}
         )
+
+        # A new local vector store starts empty. Index the CRM's policy files
+        # on first runtime use, while leaving existing Chroma data untouched.
+        if auto_ingest_policies and self.collection.count() == 0:
+            self.ingest_directory(BASE_DIR / "Agent" / "policies")
 
     def ingest_chunks(self, chunks: List[DocumentChunk]) -> int:
         """

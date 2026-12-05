@@ -29,7 +29,7 @@ def ingest_knowledge_base(
         Total number of chunks in the collection after ingestion.
     """
     print("\n" + "=" * 60)
-    print("🚀 ENTERPRISE RAG INGESTION PIPELINE: CHROMADB & GEMINI")
+    print("🚀 ENTERPRISE RAG INGESTION PIPELINE: CHROMADB & LOCAL BGE")
     print("=" * 60)
 
     vector_store = VectorStoreManager()

@@ -1,12 +1,14 @@
 langchain
 langgraph
 langchain-groq
+langchain-openai
 pydantic
 python-dotenv
 fastapi
 uvicorn
 sqlalchemy
 chromadb
+sentence-transformers
 google-genai
 langchain-google-genai
 pypdf

@@ -1,9 +1,8 @@
 import re
 from typing import List, Optional
-from google import genai
-from google.genai import types
 
-from .config import GEMINI_API_KEY, GEMINI_MODEL, TOP_K_RESULTS
+from Agent.llm import get_llm
+from .config import TOP_K_RESULTS
 from .schemas import RAGResponse, Citation, DocumentChunk
 from .vector_store import VectorStoreManager
 
@@ -19,24 +18,24 @@ def strip_source_metadata(text: str) -> str:
     return cleaned.strip()
 
 
-class GeminiRAG:
+class SupportRAG:
     """
-    Modular RAG Engine combining ChromaDB vector retrieval with Google Gemini LLM
-    for generating grounded, cited customer support responses.
+    RAG engine combining local BGE retrieval with the shared local-first LLM.
     """
 
     def __init__(
         self,
         vector_store: Optional[VectorStoreManager] = None,
-        model_name: str = GEMINI_MODEL,
-        api_key: Optional[str] = None
+        model_name: Optional[str] = None,
+        api_key: Optional[str] = None,
     ):
-        self.vector_store = vector_store or VectorStoreManager()
+        self.vector_store = vector_store or VectorStoreManager(auto_ingest_policies=True)
         self.model_name = model_name
-        self.api_key = api_key or GEMINI_API_KEY
-        if not self.api_key:
-            raise ValueError("GEMINI_API_KEY is required to initialize GeminiRAG.")
-        self.client = genai.Client(api_key=self.api_key)
+        self.llm = get_llm(
+            model=model_name,
+            temperature=0.1,
+            gemini_api_key=api_key,
+        )
 
     def _build_context_prompt(self, chunks: List[DocumentChunk]) -> str:
         """Formats retrieved chunks into clear, cited context blocks."""
@@ -103,7 +102,7 @@ class GeminiRAG:
     ) -> RAGResponse:
         """
         Performs retrieval from ChromaDB, constructs a grounded context prompt,
-        and invokes Gemini to generate an answer with citations.
+        and invokes the shared local-first chat model to generate an answer.
         
         Args:
             query: The customer support inquiry.
@@ -156,16 +155,9 @@ CUSTOMER QUERY:
 
 {answer_prefix}"""
 
-        # 3. Invoke Google Gemini
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.1,  # Low temperature for strict factual grounding
-            )
-        )
-
-        answer_text = response.text or ""
+        # 3. Invoke local Ollama; get_llm uses Gemini only if that call fails.
+        response = self.llm.invoke(prompt)
+        answer_text = response.content if isinstance(response.content, str) else str(response.content)
         citations = self._extract_citations(answer_text, matched_chunks)
 
         if customer_facing:
@@ -179,6 +171,10 @@ CUSTOMER QUERY:
             answer=answer_text,
             citations=citations,
             context_chunks=matched_chunks,
-            model=self.model_name,
+            model=self.model_name or "local-first",
             grounded=is_grounded
         )
+
+
+# Backwards-compatible name used by the existing agent and middleware code.
+GeminiRAG = SupportRAG

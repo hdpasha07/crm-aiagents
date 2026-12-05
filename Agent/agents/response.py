@@ -29,15 +29,15 @@ def generate_email_response(
             "We appreciate your patience."
         )
 
-    # For auto-resolvable inquiries, dynamically generate the grounded response using GeminiRAG
+    # For auto-resolvable inquiries, generate a grounded local-first RAG response.
     try:
-        from Agent.rag.llm_rag import GeminiRAG
-        rag_engine = GeminiRAG()
+        from Agent.rag.llm_rag import SupportRAG
+        rag_engine = SupportRAG()
         rag_response = rag_engine.generate_grounded_response(complaint_text, customer_facing=True)
         if rag_response and rag_response.answer and rag_response.answer.strip():
             return strip_source_metadata(rag_response.answer)
     except Exception as e:
-        print(f"GeminiRAG generation exception: {e}")
+        print(f"Local-first RAG generation exception: {e}")
 
     # Fallback to FAQ response from policy config if available
     faq_reply = get_faq_response(category)

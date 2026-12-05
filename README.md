@@ -105,7 +105,17 @@ Create a `.env` file:
 ```env
 GROQ_API_KEY=your_groq_api_key
 DATABASE_URL=sqlite:///./complaints.db
+CUSTOMER_SUPPORT_API_HOST=127.0.0.1
+CUSTOMER_SUPPORT_API_PORT=8000
+USE_LOCAL_LLM=true
+LOCAL_LLM_URL=http://localhost:11434/v1
+LOCAL_LLM_MODEL=qwen-crm:latest
+LOCAL_LLM_TIMEOUT=30
+LOCAL_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+GEMINI_API_KEY=your_gemini_api_key
 ```
+
+With `USE_LOCAL_LLM=true`, agent and email-response generation uses the local Ollama model first. Gemini is called only if a local model request fails. Policy retrieval uses local BGE-small embeddings. The first RAG request builds a separate `chroma_data_local/` index from `Agent/policies/`; the existing Chroma database is left untouched. Set `USE_LOCAL_LLM=false` to use Gemini directly.
 
 4. Initialize the database
 ```bash
@@ -116,8 +126,10 @@ python seed_data.py
 ```bash
 python main_api.py
 # or
-uvicorn Backend.api:app --reload
+uvicorn Backend.api:app --reload --host 127.0.0.1 --port 8000
 ```
+
+The terminal logs each CRM model call as `CRM LLM provider=Ollama` or `CRM LLM provider=Gemini`. Gemini is logged when it handles a request directly or takes over after an Ollama failure.
 
 6. Start the background worker
 ```bash

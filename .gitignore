@@ -150,6 +150,7 @@ activemq-data/
 # Environments
 .env
 .envrc
+chroma_data_local/
 .venv
 env/
 venv/

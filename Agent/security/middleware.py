@@ -1,9 +1,9 @@
 """
 Security Middleware Orchestrator
 =================================
-`SecurityMiddleware` is the single entrypoint that wraps `GeminiRAG`.
+`SecurityMiddleware` is the single entrypoint that wraps the local-first RAG engine.
 Every customer query is routed through three sequential gates before
-it ever touches ChromaDB or the Gemini LLM:
+it ever touches ChromaDB or a chat model:
 
   [1] PII Redaction  ─── Microsoft Presidio + supplemental regex
   [2] Injection Guard ── Weighted heuristic pattern scanner
@@ -85,7 +85,7 @@ class SecurityMiddleware:
         pii_redactor: Optional[PIIRedactor] = None,
         injection_guard: Optional[InjectionGuard] = None,
         audit_logger: Optional[SecurityAuditLogger] = None,
-        rag_engine: Optional[object] = None,  # GeminiRAG
+        rag_engine: Optional[object] = None,  # SupportRAG
         lazy_rag: bool = True,
     ):
         self.pii_redactor = pii_redactor or PIIRedactor()
@@ -97,10 +97,10 @@ class SecurityMiddleware:
     # ── Internal helpers ──────────────────────────────────────────────────────
 
     def _get_rag_engine(self):
-        """Lazily initialise GeminiRAG to avoid import cost during security-only tests."""
+        """Lazily initialise the RAG engine to avoid import cost for security-only use."""
         if self._rag_engine is None:
-            from Agent.rag.llm_rag import GeminiRAG
-            self._rag_engine = GeminiRAG()
+            from Agent.rag.llm_rag import SupportRAG
+            self._rag_engine = SupportRAG()
         return self._rag_engine
 
     # ── Primary entrypoint ────────────────────────────────────────────────────
@@ -118,7 +118,7 @@ class SecurityMiddleware:
           1. PII Redaction  → replace sensitive data with placeholders
           2. Injection Guard → block malicious instruction overrides
           3. Audit Logging  → write JSONL record (redacted text only)
-          4. RAG Generation → call GeminiRAG with clean, redacted query
+          4. RAG Generation → call the local-first RAG engine with the redacted query
 
         Args:
             raw_input: The unprocessed customer message (may contain PII).
